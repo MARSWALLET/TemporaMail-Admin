@@ -59,6 +59,24 @@ export interface DomainRow {
   readonly createdAt: string;
 }
 
+export interface DomainDnsRecord {
+  readonly type: 'MX' | 'TXT';
+  readonly host: string;
+  readonly value: string;
+  readonly priority?: number;
+  readonly required: boolean;
+  readonly note: string;
+}
+
+export interface DomainDnsCheckResult {
+  readonly domain: string;
+  readonly mailHostname: string;
+  readonly mxVerified: boolean;
+  readonly spfVerified: boolean;
+  readonly foundMx: readonly { readonly exchange: string; readonly priority: number }[];
+  readonly records: readonly DomainDnsRecord[];
+}
+
 export type BlocklistEntryType = 'sender' | 'domain' | 'ip' | 'keyword';
 
 export interface BlocklistRow {
@@ -336,8 +354,16 @@ export const adminApi = {
   },
 
   // --- Domains ---
-  listDomains(): Promise<{ readonly domains: DomainRow[] }> {
-    return adminRequest<{ readonly domains: DomainRow[] }>('/domains');
+  listDomains(): Promise<{ readonly domains: DomainRow[]; readonly mailHostname?: string }> {
+    return adminRequest<{ readonly domains: DomainRow[]; readonly mailHostname?: string }>(
+      '/domains',
+    );
+  },
+
+  checkDomainDns(domain: string): Promise<DomainDnsCheckResult> {
+    return adminRequest<DomainDnsCheckResult>(
+      `/domains/dns?domain=${encodeURIComponent(domain)}`,
+    );
   },
 
   createDomain(input: {
