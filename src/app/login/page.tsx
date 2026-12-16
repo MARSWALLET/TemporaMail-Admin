@@ -19,6 +19,12 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useAdminAuth } from '@/components/AdminAuthProvider';
 import { useTheme } from '@/components/ThemeProvider';
 import { adminApi, AdminApiError } from '@/lib/adminApi';
+import {
+  formatFirebaseAuthError,
+  signInWithFirebaseEmail,
+  signInWithFirebaseGoogle,
+  signOutFirebase,
+} from '@/lib/firebase';
 
 type LoginStep = 'credentials' | 'mfa' | 'recovery';
 
@@ -78,14 +84,37 @@ export default function AdminLoginPage() {
     setError(null);
     setSubmitting(true);
     try {
-      const res = await adminApi.login(email.trim(), password);
-      setMfaToken(res.mfaToken);
-      setSetupRequired(res.setupRequired);
-      setTotpSetup(res.totpSetup ?? null);
-      setTotpCode('');
-      setStep('mfa');
+      const { idToken } = await signInWithFirebaseEmail(email.trim(), password);
+      await adminApi.loginWithFirebase(idToken);
+      await refresh();
+      router.replace('/');
     } catch (err) {
-      setError(err instanceof AdminApiError ? err.message : 'Unable to sign in');
+      if (err instanceof AdminApiError) {
+        await signOutFirebase();
+        setError(err.message);
+      } else {
+        setError(formatFirebaseAuthError(err));
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setError(null);
+    setSubmitting(true);
+    try {
+      const { idToken } = await signInWithFirebaseGoogle();
+      await adminApi.loginWithFirebase(idToken);
+      await refresh();
+      router.replace('/');
+    } catch (err) {
+      if (err instanceof AdminApiError) {
+        await signOutFirebase();
+        setError(err.message);
+      } else {
+        setError(formatFirebaseAuthError(err));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -143,7 +172,7 @@ export default function AdminLoginPage() {
             TemporaMail Admin
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Restricted operations console · Mandatory 2FA
+            Restricted operations console · Authorized admins only
           </p>
         </div>
 
@@ -156,60 +185,95 @@ export default function AdminLoginPage() {
           )}
 
           {step === 'credentials' && (
-            <form onSubmit={handleCredentialsSubmit} className="space-y-4">
-              <div>
-                <label
-                  htmlFor="admin-email"
-                  className="mb-1.5 block text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-300"
-                >
-                  Admin Email
-                </label>
-                <div className="relative">
-                  <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
-                    id="admin-email"
-                    type="email"
-                    required
-                    autoComplete="username"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="owner@temporamail.local"
-                    className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-3.5 pl-10 text-sm text-slate-900 outline-none transition-colors focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="admin-password"
-                  className="mb-1.5 block text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-300"
-                >
-                  Password
-                </label>
-                <div className="relative">
-                  <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
-                    id="admin-password"
-                    type="password"
-                    required
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••••••"
-                    className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-3.5 pl-10 text-sm text-slate-900 outline-none transition-colors focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-                  />
-                </div>
-              </div>
-
+            <div className="space-y-4">
               <button
-                type="submit"
+                type="button"
                 disabled={submitting}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/25 transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                onClick={() => void handleGoogleSignIn()}
+                className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
               >
-                <span>{submitting ? 'Verifying…' : 'Continue to 2FA'}</span>
-                <ArrowRight className="h-4 w-4" />
+                <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3.01h3.88c2.27-2.09 3.54-5.17 3.54-8.88Z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.88-3.01c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.96H1.27v3.11A12 12 0 0 0 12 24Z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.28 14.27A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.27V6.62H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.38l4.01-3.11Z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.77c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.62l4.01 3.11c.95-2.85 3.6-4.96 6.72-4.96Z"
+                  />
+                </svg>
+                <span>Continue with Google</span>
               </button>
-            </form>
+
+              <div className="flex items-center gap-3">
+                <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+                <span className="text-xs font-medium text-slate-400">or with email</span>
+                <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+              </div>
+
+              <form onSubmit={handleCredentialsSubmit} className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="admin-email"
+                    className="mb-1.5 block text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-300"
+                  >
+                    Admin Email
+                  </label>
+                  <div className="relative">
+                    <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      id="admin-email"
+                      type="email"
+                      required
+                      autoComplete="username"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="owner@temporamail.local"
+                      className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-3.5 pl-10 text-sm text-slate-900 outline-none transition-colors focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="admin-password"
+                    className="mb-1.5 block text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-300"
+                  >
+                    Password
+                  </label>
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      id="admin-password"
+                      type="password"
+                      required
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••••••"
+                      className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-3.5 pl-10 text-sm text-slate-900 outline-none transition-colors focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/25 transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <span>{submitting ? 'Signing in…' : 'Sign In'}</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </form>
+            </div>
           )}
 
           {step === 'mfa' && (

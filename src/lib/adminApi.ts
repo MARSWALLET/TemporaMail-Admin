@@ -338,6 +338,16 @@ export const adminApi = {
     });
   },
 
+  loginWithFirebase(idToken: string): Promise<{ readonly authenticated: boolean; readonly admin: AdminUser }> {
+    return adminRequest<{ readonly authenticated: boolean; readonly admin: AdminUser }>(
+      '/auth/firebase',
+      {
+        method: 'POST',
+        body: { idToken },
+      },
+    );
+  },
+
   logout(): Promise<{ readonly loggedOut: boolean }> {
     return adminRequest<{ readonly loggedOut: boolean }>('/auth/logout', {
       method: 'POST',

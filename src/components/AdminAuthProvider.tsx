@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { adminApi, type AdminUser } from '@/lib/adminApi';
+import { signOutFirebase } from '@/lib/firebase';
 
 interface AdminAuthContextValue {
   readonly admin: AdminUser | null;
@@ -47,7 +48,7 @@ export function AdminAuthProvider({ children }: { readonly children: ReactNode }
 
   const logout = useCallback(async () => {
     try {
-      await adminApi.logout();
+      await Promise.allSettled([adminApi.logout(), signOutFirebase()]);
     } catch {
       // Clear local state even if cookie was already expired
     } finally {
