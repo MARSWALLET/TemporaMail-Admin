@@ -4,6 +4,7 @@ import {
   AtSign,
   Ban,
   FileSearch,
+  FileText,
   Globe,
   KeyRound,
   LayoutDashboard,
@@ -43,6 +44,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { href: '/api-keys', label: 'API Keys', icon: KeyRound, permission: 'apikeys:read', section: 'governance' },
   { href: '/reserved-names', label: 'Reserved Names', icon: AtSign, permission: 'reserved_names:read', section: 'governance' },
   { href: '/announcements', label: 'Announcements', icon: Megaphone, permission: 'announcements:read', section: 'governance' },
+  { href: '/blog', label: 'Blog Posts', icon: FileText, permission: 'blog:read', section: 'governance' },
   { href: '/admins', label: 'Admin Users', icon: ShieldCheck, permission: 'admins:manage', section: 'governance' },
   { href: '/audit-log', label: 'Audit Log', icon: ScrollText, permission: 'audit:read', section: 'governance' },
 ];

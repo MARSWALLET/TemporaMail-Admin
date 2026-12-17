@@ -38,6 +38,8 @@ export type AdminPermission =
   | 'reserved_names:write'
   | 'announcements:read'
   | 'announcements:write'
+  | 'blog:read'
+  | 'blog:write'
   | 'admins:manage'
   | 'audit:read';
 
@@ -163,6 +165,21 @@ export interface AnnouncementRow {
   readonly updatedAt: string;
 }
 
+export interface BlogPostRow {
+  readonly id: number;
+  readonly slug: string;
+  readonly title: string;
+  readonly excerpt: string;
+  readonly content: string;
+  readonly coverImage: string;
+  readonly author: string;
+  readonly tags: readonly string[];
+  readonly published: boolean;
+  readonly publishedAt: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
 export interface LookupAttachmentMetadata {
   readonly index: number;
   readonly filename: string;
@@ -227,6 +244,7 @@ const VIEWER_PERMISSIONS: readonly string[] = [
   'apikeys:read',
   'reserved_names:read',
   'announcements:read',
+  'blog:read',
   'audit:read',
 ];
 
@@ -246,6 +264,7 @@ const ADMIN_PERMISSIONS: readonly string[] = [
   'apikeys:write',
   'reserved_names:write',
   'announcements:write',
+  'blog:write',
 ];
 
 const OWNER_PERMISSIONS: readonly string[] = [...ADMIN_PERMISSIONS, 'admins:manage'];
@@ -507,6 +526,52 @@ export const adminApi = {
   // --- Announcements ---
   listAnnouncements(): Promise<{ readonly announcements: AnnouncementRow[] }> {
     return adminRequest<{ readonly announcements: AnnouncementRow[] }>('/announcements');
+  },
+
+  // --- Blog Posts ---
+  listBlogPosts(): Promise<{ readonly posts: BlogPostRow[] }> {
+    return adminRequest<{ readonly posts: BlogPostRow[] }>('/blog');
+  },
+
+  createBlogPost(input: {
+    readonly title: string;
+    readonly slug?: string;
+    readonly excerpt?: string;
+    readonly content: string;
+    readonly coverImage?: string;
+    readonly author?: string;
+    readonly tags?: readonly string[];
+    readonly published?: boolean;
+  }): Promise<BlogPostRow> {
+    return adminRequest<BlogPostRow>('/blog', {
+      method: 'POST',
+      body: input,
+    });
+  },
+
+  updateBlogPost(
+    id: number,
+    input: {
+      readonly title?: string;
+      readonly slug?: string;
+      readonly excerpt?: string;
+      readonly content?: string;
+      readonly coverImage?: string;
+      readonly author?: string;
+      readonly tags?: readonly string[];
+      readonly published?: boolean;
+    },
+  ): Promise<BlogPostRow> {
+    return adminRequest<BlogPostRow>(`/blog/${id}`, {
+      method: 'PATCH',
+      body: input,
+    });
+  },
+
+  deleteBlogPost(id: number): Promise<{ readonly deleted: boolean }> {
+    return adminRequest<{ readonly deleted: boolean }>(`/blog/${id}`, {
+      method: 'DELETE',
+    });
   },
 
   createAnnouncement(input: {
